@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SmartWheelz — Générateur de Flyer Voiture</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --accent:#d3423e; /* rouge adouci */
+      --accent-2:#0b875b; /* vert */
+      --ink:#111;
+      --ink-muted:#444;
+      --paper:#fff;
+      --bg:#f6f7fb;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:var(--bg);font-family:Poppins,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink)}
+
+    /* ===== Mise en page de l'app ===== */
+    .app{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:18px;max-width:1200px;margin:18px auto;padding:0 12px}
+    .panel{background:#fff;border-radius:18px;box-shadow:0 10px 24px rgba(0,0,0,.07);padding:16px}
+    h1{font-family:Montserrat, sans-serif;font-weight:800;margin:0 0 6px;font-size:26px}
+    .muted{color:#6b7280;font-size:13px;margin:0 0 10px}
+    label{display:block;font-size:13px;color:#334155;margin:10px 0 6px}
+    input[type="text"],input[type="url"],input[type="number"],textarea,select{width:100%;padding:10px 12px;border:1px solid #e5e7eb;border-radius:12px;background:#fafafa;font-size:14px}
+    textarea{min-height:90px;resize:vertical}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .btn{appearance:none;border:0;border-radius:14px;padding:12px 14px;font-weight:700;cursor:pointer;transition:background-color 0.2s ease}
+    .btn:disabled{opacity: 0.5; cursor: not-allowed;}
+    .btn-primary{background:var(--accent);color:#fff}
+    .btn-ghost{background:#f3f4f6}
+    .stack{display:flex;gap:10px;flex-wrap:wrap}
+
+    /* Réactivité & espacement (mobile) */
+    @media (max-width: 1100px){
+      .app{grid-template-columns:1fr}
+    }
+    @media (max-width: 640px){
+      .row{grid-template-columns:1fr}
+      .panel{padding:14px}
+      h1{font-size:22px}
+    }
+
+    /* Style de la boîte de dialogue modale personnalisée */
+    .modal-backdrop{
+      position:fixed;top:0;left:0;width:100%;height:100%;
+      background:rgba(0,0,0,0.5);display:flex;justify-content:center;
+      align-items:center;z-index:1000;opacity:0;visibility:hidden;
+      transition:opacity 0.3s ease, visibility 0.3s ease;
+    }
+    .modal-backdrop.show{opacity:1;visibility:visible;}
+    .modal-content{
+      background:#fff;padding:24px;border-radius:18px;
+      box-shadow:0 10px 30px rgba(0,0,0,0.2);max-width:400px;
+      transform:scale(0.9);transition:transform 0.3s ease;
+    }
+    .modal-backdrop.show .modal-content{transform:scale(1);}
+    .modal-header h3{margin:0;font-family:Montserrat, sans-serif;font-size:20px;}
+    .modal-body{margin-top:12px;color:var(--ink-muted);}
+    .modal-footer{text-align:right;margin-top:20px;}
+
+    /* Indicateur de chargement */
+    .loader{
+      position:absolute;top:50%;left:50%;transform:translate(-50%, -50%);
+      border:4px solid #f3f3f3;border-top:4px solid var(--accent);
+      border-radius:50%;width:30px;height:30px;animation:spin 1s linear infinite;
+      display:none;
+    }
+    .loader.show{display:block;}
+    @keyframes spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}
+
+    /* ===== Zone du flyer (A4) ===== */
+    .flyer-wrap{position:relative;display:flex;justify-content:flex-start;align-items:flex-start;padding:12px;overflow:auto;}
+    .flyer{
+      position:relative;width:794px;height:1123px; /* A4 @ 96dpi approx */
+      background:linear-gradient(135deg,#ffffff 0%,#fff 55%,#f9fafb 100%);
+      border-radius:0; /* Pour les bords complets de la page A4 */
+      overflow:hidden;
+      box-shadow:0 10px 30px rgba(0,0,0,.15);
+      transform-origin: top left; /* pour le scale responsive */
+    }
+    
+    .band{position:absolute;inset:0 0 auto 0;height:190px;background:radial-gradient(80% 120% at 10% 0%, var(--accent) 0%, #a5322e 100%);}   
+    .band::after{content:"";position:absolute;right:-120px;top:-60px;width:420px;height:420px;background:conic-gradient(from -40deg,var(--accent-2),#008d61,#0aa673,#25b88a);filter:blur(40px);opacity:.15;border-radius:50%}
+
+    /* Modifications pour le header: centrage et taille du logo */
+    .header-logo-section {
+        position: absolute;
+        top: 22px;
+        left: 0;
+        right: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        color: #fff;
+        gap: 8px; /* Espacement entre le logo et le texte */
+    }
+    .header-logo-section img {
+        width: 80px; /* Augmentation de la taille */
+        height: 80px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 4px solid rgba(255, 255, 255, 0.9);
+        background: #fff;
+    }
+    .header-logo-section .name {
+        font-family: Montserrat, sans-serif;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        font-size: 18px; /* Taille de police plus grande */
+    }
+
+    /* Changements pour l'image : centrage, dimensions et bordures rondes */
+    .hero{
+      position:absolute;
+      top:220px; /* Abaissement de l'image */
+      left:0;
+      right:0;
+      height:360px;
+      overflow:hidden;
+      display: flex; /* Utilisation de flexbox pour le centrage */
+      justify-content: center; /* Centrage horizontal */
+      align-items: center; /* Centrage vertical */
+    }
+    .hero img{
+      /* Ancien style: width:85%; height:100%; object-fit:cover; */
+      /* Nouveau style pour garder le ratio, réduit en largeur */
+      max-width:85%;
+      max-height:100%;
+      height: auto; /* Permet à la hauteur de s'ajuster automatiquement */
+      object-fit:contain; /* Redimensionne l'image pour qu'elle tienne dans la boîte, en conservant le ratio */
+      object-position: center; /* S'assure que la voiture est centrée dans l'image si elle est recadrée */
+      border-radius:18px; /* Bordures rondes */
+      box-shadow:0 10px 30px rgba(0,0,0,.15); /* Ombre pour le design */
+    }
+    
+    /* Conteneur pour les deux cartes d'information */
+    .info-cards-container{
+        position: absolute;
+        top: 640px; /* Abaissement pour créer plus d'espace sous l'image */
+        left: 26px;
+        right: 26px;
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+    }
+    
+    /* Les cartes des points forts et de prix ont aussi des bordures rondes */
+    .main-content{
+      background:#fff;
+      border:1px solid #eef2f7;
+      border-radius:18px;
+      padding:14px 16px;
+      box-shadow:0 10px 16px rgba(0,0,0,.08);
+      flex-grow: 1;
+      width: 55%;
+    }
+    .main-content h2{margin:0;font-family:Montserrat;font-size:28px}
+
+    /* Conteneur pour le titre et les tags */
+    .flyer-header{
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .flyer-tags{display:flex;gap:6px;flex-wrap:wrap;}
+    .flyer-tag{padding:4px 8px;border-radius:999px;font-size:12px;font-weight:600;text-transform:uppercase; color:#fff;}
+    
+    .main-content h3{margin:16px 0 8px;font-family:Montserrat;font-size:16px}
+    .main-content ul{margin:0;padding-left:18px;color:#374151;line-height:1.5}
+
+    .price{
+      background:linear-gradient(135deg,var(--accent),#ff7a59);
+      color:#fff;
+      border-radius:18px;
+      padding:16px 18px;
+      box-shadow:0 16px 26px rgba(229,57,53,.35);
+      z-index: 10;
+      flex-grow: 1;
+      width: 40%;
+    }
+    .price .tag{font-family:Montserrat;font-size:40px;font-weight:800;margin:2px 0}
+    .price .sub{opacity:.95}
+    .price .dzd{margin-top:8px;font-size:22px;font-weight:800}
+
+    .footer{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:center;background:#0f172a;color:#e5e7eb;padding:14px 22px;z-index:1}
+    .footer .left{font-weight:600}
+    .footer .right{font-size:12px;opacity:.9}
+
+    /* Styles pour les cases à cocher */
+    .tag-checkbox-group{display:flex;gap:8px;flex-wrap:wrap;}
+    .tag-checkbox-label{
+      display:inline-block;padding:8px 12px;border-radius:14px;
+      background:#f1f5f9;color:#475569;cursor:pointer;
+      font-size:14px;transition:all 0.2s ease;
+      font-weight: 500;
+    }
+    .tag-checkbox-label input{display:none;}
+    .tag-checkbox-label input:checked + span{
+      color:#fff;
+      font-weight:700;
+    }
+    .tag-checkbox-label.tag-color-excellent input:checked + span{background:#0b875b;}
+    .tag-checkbox-label.tag-color-neuf input:checked + span{background:#0ea5e9;}
+    .tag-checkbox-label.tag-color-faible-km input:checked + span{background:#ff9800;}
+    .tag-checkbox-label.tag-color-bonne-affaire input:checked + span{background:#673ab7;}
+    .tag-checkbox-label.tag-color-accident input:checked + span{background:#f44336;}
+    .tag-checkbox-label.tag-color-peinture input:checked + span{background:#3f51b5;}
+    
+    /* Impression */
+    @media print{body{background:#fff}.app{display:block}.panel{display:none}.flyer{box-shadow:none;margin:0 auto;transform:none;width:794px;height:1123px}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="panel">
+      <h1>Créer votre flyer</h1>
+      <p class="muted">Téléversez les photos, entrez les détails, puis cliquez sur <em>Générer l'image</em>.</p>
+
+      <div class="row">
+        <div>
+          <label>Photo de la voiture</label>
+          <input id="photo" type="file" accept="image/*">
+        </div>
+        <div>
+          <label>Logo (optionnel)</label>
+          <input id="logo" type="file" accept="image/*">
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>Titre (ex. Toyota Corolla 2020)</label>
+          <input id="title" type="text" placeholder="Entrez le titre" value="Voiture en vedette">
+        </div>
+        <div>
+          <label>Étiquette(s) d'état</label>
+          <div class="tag-checkbox-group">
+            <label class="tag-checkbox-label tag-color-excellent" data-color="#0b875b">
+              <input type="checkbox" name="tag-state" value="Excellent état" checked>
+              <span>Excellent état</span>
+            </label>
+            <label class="tag-checkbox-label tag-color-neuf" data-color="#0ea5e9">
+              <input type="checkbox" name="tag-state" value="Neuf">
+              <span>Neuf</span>
+            </label>
+            <label class="tag-checkbox-label tag-color-faible-km" data-color="#ff9800">
+              <input type="checkbox" name="tag-state" value="Faible kilométrage">
+              <span>Faible kilométrage</span>
+            </label>
+            <label class="tag-checkbox-label tag-color-bonne-affaire" data-color="#673ab7">
+              <input type="checkbox" name="tag-state" value="Bonne affaire">
+              <span>Bonne affaire</span>
+            </label>
+            <label class="tag-checkbox-label tag-color-accident" data-color="#f44336">
+              <input type="checkbox" name="tag-state" value="Accident">
+              <span>Accident</span>
+            </label>
+            <label class="tag-checkbox-label tag-color-peinture" data-color="#3f51b5">
+              <input type="checkbox" name="tag-state" value="Peinture">
+              <span>Peinture</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <label>Caractéristiques (une par ligne)</label>
+      <textarea id="features" placeholder="ex. 1.6L, Automatique
+45 000 km
+Historique d'entretien complet">1.6L • Automatique
+45 000 km
+Historique d'entretien complet
+Apple CarPlay • Android Auto</textarea>
+
+      <div class="row">
+        <div>
+          <label>Prix (USD) — min</label>
+          <input id="usdMin" type="number" placeholder="ex. 11500" value="11500">
+        </div>
+        <div>
+          <label>Prix (USD) — max <span class="muted">(optionnel)</span></label>
+          <input id="usdMax" type="number" placeholder="ex. 12900" value="12900">
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>Taux de change (USD → DZD)</label>
+          <input id="rate" type="number" step="0.01" value="236">
+        </div>
+        <div>
+          <label>Téléphone / WhatsApp</label>
+          <input id="phone" type="text" placeholder="(+33) 75 xx xx xx" value="+33 758819550">
+        </div>
+      </div>
+
+      <div class="stack" style="margin-top:12px">
+        <button class="btn btn-ghost" id="refresh">Aperçu</button>
+        <button class="btn btn-primary" id="download">Générer l'image</button>
+        <div id="loader" class="loader"></div>
+      </div>
+    </div>
+
+    <!-- ===== Aperçu du flyer ===== -->
+    <div class="panel flyer-wrap" id="flyerWrap">
+      <div id="flyer" class="flyer" aria-label="Aperçu du flyer (A4)">
+        <div class="band"></div>
+
+        <!-- Section de l'en-tête du logo centrée -->
+        <div class="header-logo-section">
+          <img id="brandLogo" alt="Logo de la marque" src="https://scontent-cdg4-2.xx.fbcdn.net/v/t39.30808-6/518310691_1051652537129967_7850397041684344857_n.jpg?_nc_cat=100&ccb=1-7&_nc_sid=6ee11a&_nc_ohc=O5oOhDXCgPoQ7kNvwHQGJsG&_nc_oc=Adk8iLZwdKFvsvu-IyqkovDNY55UN91arxeUYo9l5Oa8ai0z9VLx3sMKWVXszuDFHA1teDzvCKdIJMDPmoB-HMsv&_nc_zt=23&_nc_ht=scontent-cdg4-2.xx&_nc_gid=o_t2EZxsxDkmzao4pX-Fxg&oh=00_AfSfJkmjm0F_xiBNsRyp6eylWxBDskIpFt547f_QIOmUPQ&oe=68946E4B" onerror="this.src='data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\'%3E%3Cpath fill=\'%23e53935\' d=\'M12 2a10 10 0 0 0-9.9 11.23L2.24 18l.84-2.52A10 10 0 1 0 12 2z\'/%3E%3Cpath fill=\'%23fff\' d=\'M12 11.5a1.5 1.5 0 0 1 0 3a1.5 1.5 0 0 1 0-3z\'/%3E%3Cpath fill=\'%23fff\' d=\'M17.5 10.5a1.5 1.5 0 0 1 0 3a1.5 1.5 0 0 1 0-3z\'/%3E%3Cpath fill=\'%23fff\' d=\'M6.5 10.5a1.5 1.5 0 0 1 0 3a1.5 1.5 0 0 1 0-3z\'/%3E%3C/svg%3E'">
+          <div class="name">SMART WHEELZ</div>
+        </div>
+        
+        <div class="hero">
+          <img id="heroImg" alt="Photo de la voiture" onerror="this.src='https://placehold.co/520x360/e2e8f0/64748b?text=Ajouter+une+photo'">
+        </div>
+        
+        <!-- Nouveau conteneur pour les deux cartes, positionnées en dessous de la photo -->
+        <div class="info-cards-container">
+          <!-- La carte des points forts est désormais à gauche -->
+          <div class="main-content">
+            <div class="flyer-header">
+                <h2 id="fTitle">Voiture en vedette</h2>
+                <div class="flyer-tags" id="fTagsContainer"></div>
+            </div>
+            <h3>Points forts</h3>
+            <ul id="fList"></ul>
+          </div>
+          
+          <!-- La carte de prix est à droite -->
+          <div class="price" role="note" aria-label="Prix">
+            <div class="sub">À partir de</div>
+            <div class="tag" id="fUsd">$11,500</div>
+            <div class="sub">ou</div>
+            <div class="dzd" id="fDzd">DZD 2,714,000</div>
+          </div>
+        </div>
+
+        <div class="footer">
+          <div class="left">WhatsApp : <span id="fPhone">+33 758819550</span></div>
+          <div class="right">Financement rapide • Inspection certifiée • Vidéos disponibles</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Boîte de dialogue modale personnalisée -->
+  <div id="customModal" class="modal-backdrop">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modalTitle"></h3>
+      </div>
+      <div class="modal-body">
+        <p id="modalMessage"></p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="hideModal()">Fermer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- libs PDF -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script>
+    // Formatters pour les devises
+    const fmtUSD = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
+    const fmtDZD = n => 'DZD ' + new Intl.NumberFormat('en-DZ', { maximumFractionDigits: 0 }).format(n);
+
+    // Fonction pour afficher la boîte de dialogue modale
+    function showModal(title, message) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalMessage').textContent = message;
+      document.getElementById('customModal').classList.add('show');
+    }
+
+    // Fonction pour cacher la boîte de dialogue modale
+    function hideModal() {
+      document.getElementById('customModal').classList.remove('show');
+    }
+
+    // Fonction pour parser les caractéristiques depuis le textarea
+    function parseFeatures(text) {
+      return text.split(/\n+/).map(s => s.trim()).filter(Boolean);
+    }
+
+    // Nettoyage des puces/préfixes dans la liste des features
+    function sanitizeFeature(str) {
+      // Supprime espaces, puce •, tiret -, signe moins Unicode − en début de ligne
+      return str.replace(/^[\s\u2022\u2212-]+/, '');
+    }
+
+    // Calcul des prix en USD et DZD
+    function computePrices() {
+      const usdMin = parseFloat(document.getElementById('usdMin').value || '0');
+      const usdMax = parseFloat(document.getElementById('usdMax').value || '');
+      const rate = parseFloat(document.getElementById('rate').value || '236');
+      const usdTxt = isNaN(usdMax) || !usdMax ? fmtUSD(usdMin) : `${fmtUSD(usdMin)} – ${fmtUSD(usdMax)}`;
+      const dzdMin = Math.round(usdMin * rate);
+      const dzdMax = (isNaN(usdMax) || !usdMax) ? NaN : Math.round(usdMax * rate);
+      const dzdTxt = isNaN(dzdMax) ? fmtDZD(dzdMin) : `${fmtDZD(dzdMin)} – ${fmtDZD(dzdMax)}`;
+      return { usdTxt, dzdTxt };
+    }
+
+    // Met à jour le contenu du flyer avec les valeurs des inputs
+    function refreshFlyer() {
+      const title = document.getElementById('title').value.trim() || 'Yaris L';
+      const phone = document.getElementById('phone').value.trim();
+      const features = parseFeatures(document.getElementById('features').value);
+      
+      // Récupère toutes les cases à cocher cochées
+      const checkedTags = Array.from(document.querySelectorAll('input[name="tag-state"]:checked'));
+
+      // Met à jour les textes
+      document.getElementById('fTitle').textContent = title;
+      document.getElementById('fPhone').textContent = phone || '';
+      
+      // Met à jour les tags sur le flyer
+      const tagsContainer = document.getElementById('fTagsContainer');
+      tagsContainer.innerHTML = '';
+      checkedTags.forEach(tag => {
+        const tagText = tag.value;
+        const tagColor = tag.parentElement.dataset.color;
+        const tagEl = document.createElement('span');
+        tagEl.className = 'flyer-tag';
+        tagEl.textContent = tagText;
+        tagEl.style.backgroundColor = tagColor;
+        tagsContainer.appendChild(tagEl);
+      });
+      
+      const { usdTxt, dzdTxt } = computePrices();
+      document.getElementById('fUsd').textContent = usdTxt;
+      document.getElementById('fDzd').textContent = dzdTxt;
+
+      // Met à jour la liste des caractéristiques
+      const ul = document.getElementById('fList');
+      ul.innerHTML = '';
+      for (const item of features) {
+        const li = document.createElement('li');
+        li.textContent = sanitizeFeature(item);
+        ul.appendChild(li);
+      }
+    }
+
+    // Gère la sélection d'une nouvelle photo pour la voiture
+    document.getElementById('photo').addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f) {
+        const reader = new FileReader();
+        reader.onload = event => { document.getElementById('heroImg').src = event.target.result; };
+        reader.readAsDataURL(f);
+      }
+    });
+
+    // Gère la sélection d'un nouveau logo
+    document.getElementById('logo').addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      const logoEl = document.getElementById('brandLogo');
+      if (f) {
+        const reader = new FileReader();
+        reader.onload = event => { 
+          logoEl.src = event.target.result;
+          logoEl.style.display = 'block';
+        };
+        reader.readAsDataURL(f);
+      } else {
+        // Fallback vers l'URL par défaut ou l'icône SVG
+        logoEl.src = "https://scontent-cdg4-2.xx.fbcdn.net/v/t39.30808-6/518310691_1051652537129967_7850397041684344857_n.jpg?_nc_cat=100&ccb=1-7&_nc_sid=6ee11a&_nc_ohc=O5oOhDXCgPoQ7kNvwHQGJsG&_nc_oc=Adk8iLZwdKFvsvu-IyqkovDNY55UN91arxeUYo9l5Oa8ai0z9VLx3sMKWVXszuDFHA1teDzvCKdIJMDPmoB-HMsv&_nc_zt=23&_nc_ht=scontent-cdg4-2.xx&_nc_gid=o_t2EZxsxDkmzao4pX-Fxg&oh=00_AfSfJkmjm0F_xiBNsRyp6eylWxBDskIpFt547f_QIOmUPQ&oe=68946E4B";
+        logoEl.style.display = 'block';
+      }
+    });
+
+    // Attend le chargement de toutes les images pour éviter les erreurs html2canvas
+    function waitForImages() {
+      const imgs = Array.from(document.querySelectorAll('#flyer img'));
+      return Promise.allSettled(imgs.map(img => new Promise((res, rej) => {
+        if (!img || !img.src) return res();
+        if (img.complete && img.naturalWidth) return res();
+        img.addEventListener('load', () => res(), { once: true });
+        img.addEventListener('error', () => rej(new Error('Échec de chargement: ' + img.src)), { once: true });
+      })));
+    }
+
+    // Mise à l'échelle responsive de l'aperçu du flyer
+    function scaleFlyer() {
+      const wrap = document.getElementById('flyerWrap');
+      const flyer = document.getElementById('flyer');
+      const maxW = Math.max(320, wrap.clientWidth - 24); // marges
+      const scale = Math.min(1, maxW / 794);
+      flyer.style.transform = `scale(${scale})`;
+      // Réserve la hauteur pour l'élément redimensionné pour éviter le chevauchement
+      wrap.style.height = Math.ceil(1123 * scale) + 24 + 'px';
+    }
+    window.addEventListener('resize', scaleFlyer);
+
+    // Événement pour le bouton "Aperçu"
+    document.getElementById('refresh').addEventListener('click', (e) => { e.preventDefault(); refreshFlyer(); });
+
+    // Événement pour le bouton "Générer l'image"
+    document.getElementById('download').addEventListener('click', async () => {
+      const downloadBtn = document.getElementById('download');
+      const loader = document.getElementById('loader');
+
+      downloadBtn.disabled = true;
+      loader.classList.add('show');
+      refreshFlyer();
+      
+      try {
+        await waitForImages();
+        const flyer = document.getElementById('flyer');
+        const canvas = await html2canvas(flyer, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+        
+        // Création d'un lien pour le téléchargement de l'image
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = 'SmartWheelz_Flyer.png';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        
+      } catch (err) {
+        showModal("Erreur de génération", "Un problème est survenu lors de la création de l'image. Si vous utilisez un logo distant, veuillez le télécharger et le téléverser en local.");
+        console.error(err);
+      } finally {
+        downloadBtn.disabled = false;
+        loader.classList.remove('show');
+      }
+    });
+
+    // Écoute les changements dans les checkboxes pour mettre à jour automatiquement l'aperçu
+    const tagCheckboxes = document.querySelectorAll('input[name="tag-state"]');
+    tagCheckboxes.forEach(checkbox => checkbox.addEventListener('change', refreshFlyer));
+
+    // Fonctions de test
+    function runRegexTests() {
+      const cases = [
+        { input: '- Airbags', expected: 'Airbags' },
+        { input: '− ABS', expected: 'ABS' }, // U+2212 minus
+        { input: '• GPS', expected: 'GPS' },
+        { input: '    Bluetooth', expected: 'Bluetooth' },
+        { input: '  •  Caméra', expected: 'Caméra' }
+      ];
+      let passed = 0;
+      for (let i = 0; i < cases.length; i++) {
+        const { input, expected } = cases[i];
+        const got = sanitizeFeature(input);
+        if (got === expected) { passed++; }
+        else { console.error(`Test ${i + 1} échoué: attendu "${expected}", obtenu "${got}"`); }
+      }
+      console.log(`Tests regex: ${passed}/${cases.length} réussis`);
+    }
+
+    // Initialisation
+    window.onload = () => {
+        refreshFlyer();
+        scaleFlyer();
+        runRegexTests();
+    }
+  </script>
+</body>
+</html>
